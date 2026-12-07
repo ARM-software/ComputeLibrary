@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2017-2021, 2023, 2025 Arm Limited.
+ * SPDX-FileCopyrightText: Copyright 2026 Filics GmbH
  *
  * SPDX-License-Identifier: MIT
  *
@@ -33,8 +34,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 #include <numeric>
+#include <string>
 #include <vector>
 
 namespace arm_compute
