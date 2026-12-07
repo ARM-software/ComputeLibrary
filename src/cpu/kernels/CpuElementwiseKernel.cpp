@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2018-2022, 2025 Arm Limited.
+ * SPDX-FileCopyrightText: Copyright 2026 Filics GmbH
  *
  * SPDX-License-Identifier: MIT
  *
@@ -34,6 +35,7 @@
 #include "src/cpu/kernels/elementwise_binary/list.h"
 
 #include <arm_neon.h>
+#include <iterator>
 
 #if defined(ENABLE_FP32_KERNELS)
 namespace

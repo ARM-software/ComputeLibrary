@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2016-2023, 2025 Arm Limited.
+ * SPDX-FileCopyrightText: Copyright 2026 Filics GmbH
  *
  * SPDX-License-Identifier: MIT
  *
@@ -34,6 +35,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <exception>
 #include <iostream>
 #include <list>
 #include <memory>
