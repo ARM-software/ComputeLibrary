@@ -35,6 +35,10 @@
 #include "tests/validation/fixtures/ElementwiseUnaryFixture.h"
 #include "tests/validation/Validation.h"
 
+#include <array>
+#include <cmath>
+#include <cstring>
+
 namespace arm_compute
 {
 namespace test
@@ -109,6 +113,52 @@ TEST_SUITE_END() // FP16
 #endif           // ARM_COMPUTE_ENABLE_FP16
 
 TEST_SUITE(FP32)
+DATA_TEST_CASE(NearOne,
+               framework::DatasetMode::ALL,
+               combine(make("Width", {1U, 3U, 4U, 5U, 16U, 17U, 33U}), make("InPlace", {false, true})),
+               width,
+               in_place)
+{
+    const std::array<float, 9> values = {{0.5f, 1.f - std::ldexp(1.f, -20), 1.f - std::ldexp(1.f, -21),
+                                          1.f - std::ldexp(1.f, -22), 1.f - std::ldexp(1.f, -24), 1.f,
+                                          1.f + std::ldexp(1.f, -23), 1.f + std::ldexp(1.f, -21), 2.f}};
+    Tensor                     src    = create_tensor<Tensor>(TensorShape(width), DataType::F32);
+    Tensor                     dst    = create_tensor<Tensor>(TensorShape(width), DataType::F32);
+    Tensor                    &target = in_place ? src : dst;
+
+    NELogLayer log;
+    log.configure(&src, &target);
+    src.allocator()->allocate();
+    if (!in_place)
+    {
+        dst.allocator()->allocate();
+    }
+
+    // Rotate the inputs so every value reaches both vector lanes and scalar tails.
+    for (size_t offset = 0; offset < values.size(); ++offset)
+    {
+        for (unsigned int i = 0; i < width; ++i)
+        {
+            const float value = values[(i + offset) % values.size()];
+            std::memcpy(src.ptr_to_element(Coordinates(i)), &value, sizeof(value));
+        }
+        log.run();
+
+        for (unsigned int i = 0; i < width; ++i)
+        {
+            const float input    = values[(i + offset) % values.size()];
+            const float expected = std::log(input);
+            float       actual;
+            std::memcpy(&actual, target.ptr_to_element(Coordinates(i)), sizeof(actual));
+            ARM_COMPUTE_EXPECT(std::abs(actual - expected) <= std::abs(expected) * 1.e-6f, framework::LogLevel::ERRORS);
+            ARM_COMPUTE_EXPECT(input < 1.f   ? actual < 0.f
+                               : input > 1.f ? actual > 0.f
+                                             : actual == 0.f,
+                               framework::LogLevel::ERRORS);
+        }
+    }
+}
+
 FIXTURE_DATA_TEST_CASE(RunSmall,
                        NELogLayerFixture<float>,
                        framework::DatasetMode::ALL,
