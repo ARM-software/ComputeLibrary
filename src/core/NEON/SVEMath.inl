@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2020-2024 Arm Limited.
+ * Copyright (c) 2019-2026 Arm Limited.
  *
  * SPDX-License-Identifier: MIT
  *
@@ -207,31 +207,45 @@ inline svfloat16_t svtanh_f16_z(svbool_t pg, svfloat16_t val)
 
 inline svfloat32_t svlog_f32_z(svbool_t pg, svfloat32_t x)
 {
-    /** Logarithm polynomial coefficients */
-    const svfloat32_t log_tab_1 = svdup_n_f32(-2.29561495781f);
-    const svfloat32_t log_tab_2 = svdup_n_f32(-2.47071170807f);
-    const svfloat32_t log_tab_3 = svdup_n_f32(-5.68692588806f);
-    const svfloat32_t log_tab_4 = svdup_n_f32(-0.165253549814f);
-    const svfloat32_t log_tab_5 = svdup_n_f32(5.17591238022f);
-    const svfloat32_t log_tab_6 = svdup_n_f32(0.844007015228f);
-    const svfloat32_t log_tab_7 = svdup_n_f32(4.58445882797f);
-    const svfloat32_t log_tab_8 = svdup_n_f32(0.0141278216615f);
+    // Range reduction and coefficients from Arm optimized-routines (MIT):
+    // math/aarch64/sve/logf.c, revision a90ee072f3c40d073bd6e6969771db165be01272.
+    const auto c0  = svreinterpret_f32_u32(svdup_n_u32(0xbe1f39be)); // -0x1.3e737cp-3
+    const auto c1  = svreinterpret_f32_u32(svdup_n_u32(0x3e2d4d51)); //  0x1.5a9aa2p-3
+    const auto c2  = svreinterpret_f32_u32(svdup_n_u32(0xbe27cc9a)); // -0x1.4f9934p-3
+    const auto c3  = svreinterpret_f32_u32(svdup_n_u32(0x3e4b09a4)); //  0x1.961348p-3
+    const auto c4  = svreinterpret_f32_u32(svdup_n_u32(0xbe800c3e)); // -0x1.00187cp-2
+    const auto c5  = svreinterpret_f32_u32(svdup_n_u32(0x3eaaaebe)); //  0x1.555d7cp-2
+    const auto c6  = svreinterpret_f32_u32(svdup_n_u32(0xbeffffe4)); // -0x1.ffffc8p-2
+    const auto ln2 = svdup_n_f32(0.6931471805f);
 
-    const auto CONST_127 = svdup_n_s32(127);           // 127
-    const auto CONST_LN2 = svdup_n_f32(0.6931471805f); // ln(2)
+    // x = 2^n * (1 + r), with 2/3 <= 1 + r < 4/3. Near one, n is zero.
+    const auto ix = svreinterpret_u32_f32(x);
+    const auto u  = svsub_n_u32_x(pg, ix, 0x3f2aaaab);
+    auto       n  = svcvt_f32_s32_x(pg, svasr_n_s32_x(pg, svreinterpret_s32_u32(u), 23));
+    const auto m  = svadd_n_u32_x(pg, svand_n_u32_x(pg, u, 0x007fffff), 0x3f2aaaab);
+    const auto r  = svsub_n_f32_x(pg, svreinterpret_f32_u32(m), 1.f);
+    const auto r2 = svmul_f32_x(pg, r, r);
+    const auto r4 = svmul_f32_x(pg, r2, r2);
 
-    // Extract exponent
-    auto m   = svsub_s32_z(pg, svasr_n_s32_z(pg, svreinterpret_s32_f32(x), 23), CONST_127);
-    auto val = svreinterpret_f32_s32(svsub_s32_z(pg, svreinterpret_s32_f32(x), svlsl_n_s32_z(pg, m, 23)));
+    // Preserve the existing exponent interpretation for signed inputs.
+    const auto negative = svcmplt_n_s32(pg, svreinterpret_s32_u32(ix), 0);
+    if (__builtin_expect(svptest_any(pg, negative), 0))
+    {
+        const auto wrapped = svcmpge_n_s32(negative, svreinterpret_s32_u32(u), 0);
+        n                  = svsub_n_f32_m(wrapped, n, 512.f);
+    }
 
-    // Polynomial Approximation
-    auto poly = svtaylor_poly_f32_z(pg, val, log_tab_1, log_tab_2, log_tab_3, log_tab_4, log_tab_5, log_tab_6,
-                                    log_tab_7, log_tab_8);
+    // log(x) = n * ln(2) + r + r^2 * P(r).
+    auto p = svmla_f32_x(pg, c2, r, c1);
+    auto q = svmla_f32_x(pg, c4, r, c3);
+    auto y = svmla_f32_x(pg, c6, r, c5);
+    p      = svmla_f32_x(pg, p, r2, c0);
+    y      = svmla_f32_x(pg, y, q, r2);
+    y      = svmla_f32_x(pg, y, p, r4);
+    p      = svmla_f32_x(pg, r, n, ln2);
+    y      = svmla_f32_z(pg, p, y, r2);
 
-    // Reconstruct
-    poly = svmla_f32_z(pg, poly, svcvt_f32_s32_z(pg, m), CONST_LN2);
-
-    return poly;
+    return y;
 }
 
 inline svfloat16_t svlog_f16_z(svbool_t pg, svfloat16_t x)

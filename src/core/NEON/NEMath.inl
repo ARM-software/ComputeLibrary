@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2016-2024 Arm Limited.
+ * Copyright (c) 2016-2026 Arm Limited.
  *
  * SPDX-License-Identifier: MIT
  *
@@ -35,16 +35,17 @@
 
 namespace arm_compute
 {
-/** Logarithm polynomial coefficients */
-const std::array<float32x4_t, 8> log_tab = {{
-    vdupq_n_f32(-2.29561495781f),
-    vdupq_n_f32(-2.47071170807f),
-    vdupq_n_f32(-5.68692588806f),
-    vdupq_n_f32(-0.165253549814f),
-    vdupq_n_f32(5.17591238022f),
-    vdupq_n_f32(0.844007015228f),
-    vdupq_n_f32(4.58445882797f),
-    vdupq_n_f32(0.0141278216615f),
+/** Logarithm polynomial coefficients from Arm optimized-routines (MIT).
+ * math/aarch64/advsimd/logf.c, revision a90ee072f3c40d073bd6e6969771db165be01272.
+ */
+const std::array<float32x4_t, 7> log_tab = {{
+    vreinterpretq_f32_u32(vdupq_n_u32(0xbe1f39be)),
+    vreinterpretq_f32_u32(vdupq_n_u32(0x3e2d4d51)),
+    vreinterpretq_f32_u32(vdupq_n_u32(0xbe27cc9a)),
+    vreinterpretq_f32_u32(vdupq_n_u32(0x3e4b09a4)),
+    vreinterpretq_f32_u32(vdupq_n_u32(0xbe800c3e)),
+    vreinterpretq_f32_u32(vdupq_n_u32(0x3eaaaebe)),
+    vreinterpretq_f32_u32(vdupq_n_u32(0xbeffffe4)),
 }};
 
 /** Sin polynomial coefficients */
@@ -294,20 +295,44 @@ inline float32x4_t verfq_f32(float32x4_t x)
 
 inline float32x4_t vlogq_f32(float32x4_t x)
 {
-    static const int32x4_t   CONST_127 = vdupq_n_s32(127);           // 127
-    static const float32x4_t CONST_LN2 = vdupq_n_f32(0.6931471805f); // ln(2)
+    const auto c0  = log_tab[0];
+    const auto c1  = log_tab[1];
+    const auto c2  = log_tab[2];
+    const auto c3  = log_tab[3];
+    const auto c4  = log_tab[4];
+    const auto c5  = log_tab[5];
+    const auto c6  = log_tab[6];
+    const auto ln2 = vdupq_n_f32(0.6931471805f);
 
-    // Extract exponent
-    int32x4_t   m   = vsubq_s32(vreinterpretq_s32_u32(vshrq_n_u32(vreinterpretq_u32_f32(x), 23)), CONST_127);
-    float32x4_t val = vreinterpretq_f32_s32(vsubq_s32(vreinterpretq_s32_f32(x), vshlq_n_s32(m, 23)));
+    // x = 2^n * (1 + r), with 2/3 <= 1 + r < 4/3. Near one, n is zero.
+    const auto ix     = vreinterpretq_u32_f32(x);
+    const auto offset = vdupq_n_u32(0x3f2aaaab);
+    const auto u      = vsubq_u32(ix, offset);
+    auto       n      = vcvtq_f32_s32(vshrq_n_s32(vreinterpretq_s32_u32(u), 23));
+    const auto m      = vaddq_u32(vandq_u32(u, vdupq_n_u32(0x007fffff)), offset);
+    const auto r      = vsubq_f32(vreinterpretq_f32_u32(m), vdupq_n_f32(1.f));
+    const auto r2     = vmulq_f32(r, r);
+    const auto r4     = vmulq_f32(r2, r2);
 
-    // Polynomial Approximation
-    float32x4_t poly = vtaylor_polyq_f32(val, log_tab);
+    // Preserve the existing exponent interpretation for signed inputs.
+    const auto sign_bits = vget_lane_u64(vreinterpret_u64_u16(vshrn_n_u32(ix, 16)), 0);
+    if (__builtin_expect((sign_bits & 0x8000800080008000ULL) != 0, 0))
+    {
+        const auto wrapped = vcltq_s32(vreinterpretq_s32_u32(vandq_u32(ix, u)), vdupq_n_s32(0));
+        n = vaddq_f32(n, vreinterpretq_f32_u32(vandq_u32(wrapped, vreinterpretq_u32_f32(vdupq_n_f32(512.f)))));
+    }
 
-    // Reconstruct
-    poly = vmlaq_f32(poly, vcvtq_f32_s32(m), CONST_LN2);
+    // log(x) = n * ln(2) + r + r^2 * P(r).
+    auto p = prefer_vfmaq_f32(c2, r, c1);
+    auto q = prefer_vfmaq_f32(c4, r, c3);
+    auto y = prefer_vfmaq_f32(c6, r, c5);
+    p      = prefer_vfmaq_f32(p, r2, c0);
+    y      = prefer_vfmaq_f32(y, q, r2);
+    y      = prefer_vfmaq_f32(y, p, r4);
+    p      = prefer_vfmaq_f32(r, n, ln2);
+    y      = prefer_vfmaq_f32(p, y, r2);
 
-    return poly;
+    return y;
 }
 
 inline float32x4_t vtanhq_f32(float32x4_t val)
