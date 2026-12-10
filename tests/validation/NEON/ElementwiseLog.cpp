@@ -21,6 +21,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
+#include "arm_compute/core/Coordinates.h"
+#include "arm_compute/core/TensorInfo.h"
 #include "arm_compute/core/Types.h"
 #include "arm_compute/runtime/NEON/functions/NEElementwiseUnaryLayer.h"
 #include "arm_compute/runtime/Tensor.h"
@@ -34,6 +36,10 @@
 #include "tests/PaddingCalculator.h"
 #include "tests/validation/fixtures/ElementwiseUnaryFixture.h"
 #include "tests/validation/Validation.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
 
 namespace arm_compute
 {
@@ -125,6 +131,66 @@ FIXTURE_DATA_TEST_CASE(RunLarge,
 {
     // Validate output
     validate(Accessor(_target), _reference, tolerance_fp32);
+}
+
+/** Check that FP32 logarithms keep the sign of their input close to 1.
+ *
+ * The polynomial approximation in vlogq_f32() has an absolute error of up to
+ * about 7e-7, which is larger than log(x) itself for inputs just below 1 and
+ * used to turn a negative logarithm into a positive one.
+ */
+TEST_CASE(NearOneSign, framework::DatasetMode::ALL)
+{
+    constexpr int      count    = 65;
+    constexpr uint32_t one_bits = 0x3f800000U;
+    const TensorInfo   info(TensorShape(count), 1, DataType::F32);
+
+    Tensor src;
+    Tensor dst;
+    src.allocator()->init(info);
+    dst.allocator()->init(info);
+
+    NELogLayer layer;
+    layer.configure(&src, &dst);
+    src.allocator()->allocate();
+    dst.allocator()->allocate();
+
+    Accessor src_accessor(src);
+    Accessor dst_accessor(dst);
+
+    for (int i = 0; i < count; ++i)
+    {
+        const int32_t  offset = i - count / 2;
+        const uint32_t bits   = one_bits + static_cast<uint32_t>(offset);
+        std::memcpy(src_accessor(Coordinates(i)), &bits, sizeof(bits));
+    }
+
+    layer.run();
+
+    for (int i = 0; i < count; ++i)
+    {
+        const int32_t  offset = i - count / 2;
+        const uint32_t bits   = one_bits + static_cast<uint32_t>(offset);
+        float          input;
+        float          actual;
+        std::memcpy(&input, &bits, sizeof(input));
+        std::memcpy(&actual, dst_accessor(Coordinates(i)), sizeof(actual));
+
+        if (input < 1.0f)
+        {
+            ARM_COMPUTE_EXPECT(actual < 0.0f, framework::LogLevel::ERRORS);
+        }
+        else if (input > 1.0f)
+        {
+            ARM_COMPUTE_EXPECT(actual > 0.0f, framework::LogLevel::ERRORS);
+        }
+        else
+        {
+            ARM_COMPUTE_EXPECT(actual == 0.0f, framework::LogLevel::ERRORS);
+        }
+
+        ARM_COMPUTE_EXPECT(std::abs(actual - std::log(input)) <= 1e-6f, framework::LogLevel::ERRORS);
+    }
 }
 TEST_SUITE_END() // FP32
 TEST_SUITE_END() // Float

@@ -294,8 +294,11 @@ inline float32x4_t verfq_f32(float32x4_t x)
 
 inline float32x4_t vlogq_f32(float32x4_t x)
 {
-    static const int32x4_t   CONST_127 = vdupq_n_s32(127);           // 127
-    static const float32x4_t CONST_LN2 = vdupq_n_f32(0.6931471805f); // ln(2)
+    static const int32x4_t   CONST_127      = vdupq_n_s32(127);           // 127
+    static const float32x4_t CONST_LN2      = vdupq_n_f32(0.6931471805f); // ln(2)
+    static const float32x4_t CONST_ONE      = vdupq_n_f32(1.f);
+    static const float32x4_t CONST_HALF     = vdupq_n_f32(0.5f);
+    static const float32x4_t CONST_NEAR_ONE = vdupq_n_f32(0.000244140625f);
 
     // Extract exponent
     int32x4_t   m   = vsubq_s32(vreinterpretq_s32_u32(vshrq_n_u32(vreinterpretq_u32_f32(x), 23)), CONST_127);
@@ -307,7 +310,16 @@ inline float32x4_t vlogq_f32(float32x4_t x)
     // Reconstruct
     poly = vmlaq_f32(poly, vcvtq_f32_s32(m), CONST_LN2);
 
-    return poly;
+    // log_tab approximates log(val) on [1, 2) with an absolute error of up to
+    // about 7e-7. For inputs just below 1 this error is larger than log(x)
+    // itself and can flip its sign after the recombination above. Close to 1,
+    // x - 1 is exactly representable, so use log1p(x - 1) ~= (x - 1) - (x - 1)^2 / 2
+    // instead; its error is O((x - 1)^3) and it keeps the sign of log(x).
+    const float32x4_t t     = vsubq_f32(x, CONST_ONE);
+    const float32x4_t log1p = vmlsq_f32(t, vmulq_f32(t, t), CONST_HALF);
+    const uint32x4_t  near1 = vcltq_f32(vabsq_f32(t), CONST_NEAR_ONE);
+
+    return vbslq_f32(near1, log1p, poly);
 }
 
 inline float32x4_t vtanhq_f32(float32x4_t val)

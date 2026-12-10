@@ -231,7 +231,14 @@ inline svfloat32_t svlog_f32_z(svbool_t pg, svfloat32_t x)
     // Reconstruct
     poly = svmla_f32_z(pg, poly, svcvt_f32_s32_z(pg, m), CONST_LN2);
 
-    return poly;
+    // The polynomial has an absolute error of up to about 7e-7, which is larger
+    // than log(x) itself for inputs just below 1 and can flip its sign. Close
+    // to 1, x - 1 is exact, so use log1p(x - 1) ~= (x - 1) - (x - 1)^2 / 2.
+    const auto t     = svsub_f32_z(pg, x, svdup_n_f32(1.f));
+    const auto log1p = svmls_f32_z(pg, t, svmul_f32_z(pg, t, t), svdup_n_f32(0.5f));
+    const auto near1 = svcmplt_f32(pg, svabs_f32_z(pg, t), svdup_n_f32(0.000244140625f));
+
+    return svsel_f32(near1, log1p, poly);
 }
 
 inline svfloat16_t svlog_f16_z(svbool_t pg, svfloat16_t x)
