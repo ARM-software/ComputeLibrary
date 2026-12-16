@@ -56,12 +56,11 @@ Several builds of the library are available using various configurations:
   <td>gcc-linaro-6.3.1-2017.05-x86_64_arm-linux-gnueabihf
   <tr>
   <td>armv8a
-  <td rowspan="2">gcc-linaro-6.3.1-2017.05-x86_64_aarch64-linux-gnu
+  <td rowspan="3">arm-gnu-toolchain-15.3.rel1-x86_64-aarch64-none-linux-gnu
   <tr>
   <td>armv8.2-a
   <tr>
   <td>armv8.2-a-sve
-  <td>gcc-arm-10.2-2020.11-x86_64-aarch64-none-linux-gnu
 <tr>
   <td rowspan="3">Android™
   <td>armv8a
