@@ -36,10 +36,16 @@ To see the build options available simply run ```scons -h```
 
 @subsection S1_2_1_library How to build the library ?
 
-For Linux, the library was successfully built and tested using the following Linaro GCC toolchain:
+For AArch64 Linux, the library was successfully built and tested using the
+Arm GNU Toolchain 15.3.Rel1 (GCC 15.3.1):
 
- - gcc-linaro-6.3.1-2017.05-x86_64_arm-linux-gnueabihf
- - gcc-linaro-6.3.1-2017.05-x86_64_aarch64-linux-gnu
+ - arm-gnu-toolchain-15.3.rel1-x86_64-aarch64-none-linux-gnu
+
+Select the `aarch64-none-linux-gnu` package, add its `bin` directory to
+`PATH`, and pass the `aarch64-none-linux-gnu-` prefix to `scons` when
+cross-compiling:
+
+	scons Werror=1 -j8 debug=0 neon=1 opencl=0 os=linux arch=armv8a build=cross_compile toolchain_prefix=aarch64-none-linux-gnu-
 
 To cross-compile the library in debug mode, with Arm® Neon™ only support, for Linux 32bit:
 
