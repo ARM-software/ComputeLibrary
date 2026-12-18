@@ -1,5 +1,5 @@
 ///
-/// Copyright (c) 2017-2025 Arm Limited.
+/// Copyright (c) 2017-2026 Arm Limited.
 ///
 /// SPDX-License-Identifier: MIT
 ///
@@ -36,10 +36,19 @@ To see the build options available simply run ```scons -h```
 
 @subsection S1_2_1_library How to build the library ?
 
-For Linux, the library was successfully built and tested using the following Linaro GCC toolchain:
+See @ref introduction for the minimum compiler requirements and legacy Linaro downloads.
+Download current toolchain binaries from the
+<a href="https://gitlab.arm.com/tooling/gnu-toolchains-for-arm/-/packages">Arm GNU Toolchain package registry</a>.
+Select a `gnu-toolchain` release and download the archive matching your host system
+and target architecture.
 
- - gcc-linaro-6.3.1-2017.05-x86_64_arm-linux-gnueabihf
- - gcc-linaro-6.3.1-2017.05-x86_64_aarch64-linux-gnu
+For AArch64 Linux, select an `aarch64-none-linux-gnu` target archive and add its `bin` directory to `PATH`.
+The AArch64 cross-compilation commands below use the `aarch64-none-linux-gnu-` prefix.
+With a legacy AArch64 Linaro toolchain, use `aarch64-linux-gnu-` instead.
+
+To cross-compile the library with CPU support for Linux 64bit:
+
+	scons Werror=1 -j8 debug=0 neon=1 opencl=0 os=linux arch=armv8a build=cross_compile toolchain_prefix=aarch64-none-linux-gnu-
 
 To cross-compile the library in debug mode, with Arm® Neon™ only support, for Linux 32bit:
 
@@ -47,7 +56,7 @@ To cross-compile the library in debug mode, with Arm® Neon™ only support, for
 
 To cross-compile the library in asserts mode, with OpenCL only support, for Linux 64bit:
 
-	scons Werror=1 -j8 debug=0 asserts=1 neon=0 opencl=1 embed_kernels=1 os=linux arch=armv8a
+	scons Werror=1 -j8 debug=0 asserts=1 neon=0 opencl=1 embed_kernels=1 os=linux arch=armv8a toolchain_prefix=aarch64-none-linux-gnu-
 
 You can also compile the library natively on an Arm device by using <b>build=native</b>:
 
@@ -80,7 +89,7 @@ To cross compile a Arm® Neon™ example for Linux 32bit:
 
 To cross compile a Arm® Neon™ example for Linux 64bit:
 
-	aarch64-linux-gnu-g++ examples/neon_cnn.cpp utils/Utils.cpp -I. -Iinclude -std=c++14 -L. -larm_compute -o neon_cnn
+	aarch64-none-linux-gnu-g++ examples/neon_cnn.cpp utils/Utils.cpp -I. -Iinclude -std=c++14 -L. -larm_compute -o neon_cnn
 
 (notice the only difference with the 32 bit command is that we don't need the -mfpu option and the compiler's name is different)
 
@@ -90,7 +99,7 @@ To cross compile an OpenCL example for Linux 32bit:
 
 To cross compile an OpenCL example for Linux 64bit:
 
-	aarch64-linux-gnu-g++ examples/cl_sgemm.cpp utils/Utils.cpp -I. -Iinclude -std=c++14 -L. -larm_compute -o cl_sgemm -DARM_COMPUTE_CL
+	aarch64-none-linux-gnu-g++ examples/cl_sgemm.cpp utils/Utils.cpp -I. -Iinclude -std=c++14 -L. -larm_compute -o cl_sgemm -DARM_COMPUTE_CL
 
 (notice the only difference with the 32 bit command is that we don't need the -mfpu option and the compiler's name is different)
 
@@ -102,7 +111,7 @@ i.e. to cross compile the "graph_lenet" example for Linux 32bit:
 
 i.e. to cross compile the "graph_lenet" example for Linux 64bit:
 
-	aarch64-linux-gnu-g++ examples/graph_lenet.cpp utils/Utils.cpp utils/GraphUtils.cpp utils/CommonGraphOptions.cpp -I. -Iinclude -std=c++14 -L. -larm_compute_graph -larm_compute -Wl,--allow-shlib-undefined -o graph_lenet
+	aarch64-none-linux-gnu-g++ examples/graph_lenet.cpp utils/Utils.cpp utils/GraphUtils.cpp utils/CommonGraphOptions.cpp -I. -Iinclude -std=c++14 -L. -larm_compute_graph -larm_compute -Wl,--allow-shlib-undefined -o graph_lenet
 
 (notice the only difference with the 32 bit command is that we don't need the -mfpu option and the compiler's name is different)
 
