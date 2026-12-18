@@ -1,5 +1,5 @@
 ///
-/// Copyright (c) 2017-2024 Arm Limited.
+/// Copyright (c) 2017-2024, 2026 Arm Limited.
 ///
 /// SPDX-License-Identifier: MIT
 ///
@@ -44,6 +44,10 @@ Several builds of the library are available using various configurations:
     order to benefit from the optimizations.
 
 @b Minimum toolchains requirements are shown below:
+
+Legacy Linaro toolchains are available from
+<a href="https://developer.arm.com/Downloads/-/Legacy%20Linaro%20GNU%20Toolchains">Arm's legacy toolchain archive</a>.
+For current releases and build commands, see @ref S1_2_1_library.
 
 <table>
 <tr>
